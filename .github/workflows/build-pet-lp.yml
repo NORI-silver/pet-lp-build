@@ -1,0 +1,164 @@
+name: Build verified pet-lp candidate (no deployment)
+
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: 'Exact reviewed pet-lp base commit (40 lowercase hex digits)'
+        required: true
+        type: string
+      payload_sha256:
+        description: 'SHA-256 of the reviewed public payload JSON'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reviewed-pet-lp-build
+  cancel-in-progress: false
+
+jobs:
+  replay:
+    if: github.repository == 'NORI-silver/pet-lp-build' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      GIT_TERMINAL_PROMPT: '0'
+      LC_ALL: C.UTF-8
+    steps:
+      - name: Read build inputs from the exact dispatch commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Verify source-only input and replay B, build T, and replay T
+        shell: bash
+        env:
+          RELEASE_BASE: ${{ inputs.base }}
+          PAYLOAD_SHA256: ${{ inputs.payload_sha256 }}
+        run: |
+          set -euo pipefail
+          export JOB_DIR
+          JOB_DIR=$(mktemp -d "$RUNNER_TEMP/pet-build.XXXXXXXX")
+          export EVIDENCE_DIR="$RUNNER_TEMP/pet-build-proof"
+          mkdir "$EVIDENCE_DIR"
+          export CANDIDATE_DIR="$JOB_DIR/candidate"
+          python - <<'PY'
+          import hashlib, json, os, pathlib, re
+          base, digest = os.environ['RELEASE_BASE'], os.environ['PAYLOAD_SHA256']
+          if not re.fullmatch(r'[0-9a-f]{40}', base) or not re.fullmatch(r'[0-9a-f]{64}', digest):
+              raise SystemExit('Invalid input identifiers')
+          path = pathlib.Path('payloads') / (digest + '.json')
+          if path.is_symlink() or not path.is_file() or path.stat().st_size > 2_000_000:
+              raise SystemExit('Reviewed payload absent or size invalid')
+          raw = path.read_bytes()
+          if hashlib.sha256(raw).hexdigest() != digest:
+              raise SystemExit('Reviewed payload digest mismatch')
+          p = json.loads(raw)
+          if set(p) != {'base', 'patch', 'generated_paths'} or p['base'] != base:
+              raise SystemExit('Reviewed payload base or schema mismatch')
+          paths = p['generated_paths']
+          safe = re.compile(r'(?:pet-hotel|trimming)(?:/[a-z0-9][a-z0-9-]*)*/index\.html|find-data-v3/(?:pet-hotel|trimming)/[a-z0-9][a-z0-9-]*\.json')
+          if not isinstance(paths, list) or not paths or len(paths) > 100 or any(not isinstance(s, str) or not safe.fullmatch(s) for s in paths) or len(set(paths)) != len(paths):
+              raise SystemExit('Generated-path allowlist is invalid')
+          if not isinstance(p['patch'], str) or not p['patch'].startswith('diff --git '):
+              raise SystemExit('Reviewed source patch missing')
+          dest = pathlib.Path(os.environ['JOB_DIR'])
+          (dest/'source.diff').write_text(p['patch'], encoding='utf-8')
+          (dest/'paths').write_text(''.join(x+'\n' for x in sorted(paths)), encoding='utf-8')
+          PY
+          git init -q "$JOB_DIR/repo"
+          git -C "$JOB_DIR/repo" remote add origin https://github.com/NORI-silver/pet-lp.git
+          git -C "$JOB_DIR/repo" -c protocol.file.allow=never fetch --no-tags --depth=1 origin "$RELEASE_BASE"
+          test "$(git -C "$JOB_DIR/repo" rev-parse FETCH_HEAD)" = "$RELEASE_BASE"
+          g() { git -C "$JOB_DIR/repo" "$@"; }
+          clean() {
+            test -z "$(git -C "$1" status --porcelain=v1 --untracked-files=all --ignored)"
+          }
+          replay() {
+            local dir="$1" stage="$2"
+            if ! (cd "$dir" && python tools/gen_areas.py .) >"$JOB_DIR/$stage.log" 2>&1; then
+              printf 'Native generator failed in %s (no artifact published).\n' "$stage" >&2
+              return 1
+            fi
+            printf '%s: generator completed\n' "$stage"
+          }
+          g worktree add --quiet --detach "$JOB_DIR/base" "$RELEASE_BASE"
+          clean "$JOB_DIR/base"
+          replay "$JOB_DIR/base" baseline
+          clean "$JOB_DIR/base"
+          printf 'B -> B: no tracked or untracked changes\n'
+          g worktree add --quiet --detach "$CANDIDATE_DIR" "$RELEASE_BASE"
+          clean "$CANDIDATE_DIR"
+          c() { git -C "$CANDIDATE_DIR" "$@"; }
+          c apply --check --index "$JOB_DIR/source.diff"
+          c apply --index "$JOB_DIR/source.diff"
+          mapfile -t source_paths < <(c diff --cached --name-only)
+          test "${#source_paths[@]}" -ge 1
+          for path in "${source_paths[@]}"; do
+            case "$path" in tools/fixedcard_rows.json|docs/ai/handoff.md) ;; *) exit 1;; esac
+            test "$(c diff --cached --name-status -- "$path" | cut -f1)" = M
+            test "$(c ls-files -s -- "$path" | cut -d' ' -f1)" = 100644
+          done
+          c diff --cached --name-only -- tools/fixedcard_rows.json | grep -Fxq tools/fixedcard_rows.json
+          c diff --cached --binary >"$JOB_DIR/staged-source.diff"
+          replay "$CANDIDATE_DIR" transition
+          # Generator may touch only explicitly reviewed tracked generated paths.
+          test -z "$(c ls-files --others)"
+          c diff --name-only --no-renames | sort >"$JOB_DIR/actual-paths"
+          diff -u "$JOB_DIR/paths" "$JOB_DIR/actual-paths"
+          c add -u
+          test -z "$(c diff --name-only)"
+          git -C "$CANDIDATE_DIR" -c user.name='Build verification' -c user.email='build-verification@users.noreply.github.com' -c commit.gpgsign=false -c core.hooksPath=/dev/null commit --quiet -m 'Ephemeral exact build candidate'
+          CANDIDATE=$(c rev-parse HEAD)
+          TARGET_TREE=$(c rev-parse 'HEAD^{tree}')
+          clean "$CANDIDATE_DIR"
+          g worktree add --quiet --detach "$JOB_DIR/replay" "$CANDIDATE"
+          replay "$JOB_DIR/replay" candidate
+          clean "$JOB_DIR/replay"
+          test "$(git -C "$JOB_DIR/replay" rev-parse 'HEAD^{tree}')" = "$TARGET_TREE"
+          printf '%s\n' 'B -> B PASS' 'B + reviewed source -> T PASS' 'T -> T PASS' 'Replay: zero tracked and untracked changes' >"$EVIDENCE_DIR/replay.txt"
+          printf 'source_base=%s\nsource_payload_sha256=%s\nbuild_config_commit=%s\ncandidate_tree=%s\n' "$RELEASE_BASE" "$PAYLOAD_SHA256" "$GITHUB_SHA" "$TARGET_TREE" >"$EVIDENCE_DIR/identity.txt"
+          c diff --no-ext-diff --binary --full-index --unified=0 "$RELEASE_BASE" "$CANDIDATE" >"$EVIDENCE_DIR/exact.patch"
+          c diff-tree --no-commit-id -r --no-renames --raw --no-abbrev "$RELEASE_BASE" "$CANDIDATE" >"$EVIDENCE_DIR/mode-blob-delta.txt"
+          (cd "$EVIDENCE_DIR" && sha256sum exact.patch identity.txt mode-blob-delta.txt replay.txt >SHA256SUMS)
+          printf 'CANDIDATE_DIR=%s\nJOB_DIR=%s\n' "$CANDIDATE_DIR" "$JOB_DIR" >>"$GITHUB_ENV"
+          printf 'Exact candidate tree: %s\n' "$TARGET_TREE"
+      - name: Run repository checks without deployment or form submissions
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$CANDIDATE_DIR"
+          for check in seo_check rules_check feedback_check consistency_check; do
+            if ! python "tools/$check.py" . >"$JOB_DIR/$check.log" 2>&1; then
+              printf 'Repository check failed: %s\n' "$check" >&2
+              exit 1
+            fi
+            printf '%s: PASS\n' "$check"
+          done
+          for test in tests/*.test.cjs; do
+            if ! node "$test" >"$JOB_DIR/node-test.log" 2>&1; then
+              printf 'No-send test failed: %s\n' "$test" >&2
+              exit 1
+            fi
+          done
+          printf 'No-send tests: PASS\n'
+          test -z "$(git status --porcelain=v1 --untracked-files=all --ignored)"
+      - name: Publish sanitized pre-release proof for independent review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: exact-pet-lp-build-proof
+          path: |
+            ${{ runner.temp }}/pet-build-proof/exact.patch
+            ${{ runner.temp }}/pet-build-proof/identity.txt
+            ${{ runner.temp }}/pet-build-proof/mode-blob-delta.txt
+            ${{ runner.temp }}/pet-build-proof/replay.txt
+            ${{ runner.temp }}/pet-build-proof/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 1
