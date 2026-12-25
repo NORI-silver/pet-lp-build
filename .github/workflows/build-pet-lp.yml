@@ -64,7 +64,7 @@ jobs:
           if set(p) != {'base', 'patch', 'generated_paths'} or p['base'] != base:
               raise SystemExit('Reviewed payload base or schema mismatch')
           paths = p['generated_paths']
-          safe = re.compile(r'(?:pet-hotel|trimming|pet-sitter)(?:/[a-z0-9][a-z0-9-]*)*/index\.html|find-data-v3/(?:pet-hotel|trimming|pet-sitter)/[a-z0-9][a-z0-9-]*\.json')
+          safe = re.compile(r'(?:pet-hotel|trimming|pet-sitter|rojin-home|dog-trainer)(?:/[a-z0-9][a-z0-9-]*)*/index\.html|find-data-v3/(?:pet-hotel|trimming|pet-sitter|rojin-home|dog-trainer)/[a-z0-9][a-z0-9-]*\.json')
           if not isinstance(paths, list) or not paths or len(paths) > 100 or any(not isinstance(s, str) or not safe.fullmatch(s) for s in paths) or len(set(paths)) != len(paths):
               raise SystemExit('Generated-path allowlist is invalid')
           if not isinstance(p['patch'], str) or not p['patch'].startswith('diff --git '):
