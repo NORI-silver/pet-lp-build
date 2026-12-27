@@ -1,0 +1,65 @@
+name: Diagnostic3 gray cards
+'on':
+  push:
+    branches:
+    - diag/h2024-gray-3ca90eab
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      LC_ALL: C.UTF-8
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      with:
+        ref: ${{ github.sha }}
+        persist-credentials: false
+    - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+      with:
+        python-version: '3.12'
+    - name: Dump gray cards
+      shell: bash
+      run: |
+        set -euo pipefail
+        export BASE=3ca90eab99c7e755acbb0e3f491563f3f5e9f676
+        export PAYLOAD=payloads/8fdb3ef7a7b10e5ff5c0ad1a3fa0fee36f3c2e4e3e2abe9bf31a37bc1a5db000.json
+        export WORK="$RUNNER_TEMP/pet"
+        python -c "import json,pathlib,os; p=json.loads(pathlib.Path(os.environ['PAYLOAD']).read_text()); pathlib.Path(os.environ['RUNNER_TEMP'],'source.patch').write_text(p['patch'],encoding='utf-8'); print('payload base',p['base'])"
+        git clone --quiet --depth=1 --no-tags https://github.com/NORI-silver/pet-lp.git "$WORK"
+        git -C "$WORK" fetch --quiet --depth=1 --no-tags origin "$BASE"
+        git -C "$WORK" checkout --quiet "$BASE"
+        git -C "$WORK" apply --whitespace=nowarn "$RUNNER_TEMP/source.patch"
+        printf '%s\n' 'import sys' 'sys.path.insert(0, "tools")' 'import fixedcard_rows' 'fixedcard_rows.build = lambda root: (0, 0)' 'sys.argv = ["gen_areas.py", "."]' 'exec(compile(open("tools/gen_areas.py", encoding="utf-8").read(), "gen_areas.py", "exec"), {"__name__": "__main__", "__file__": "tools/gen_areas.py"})' > "$RUNNER_TEMP/gen_gray.py"
+        cd "$WORK"
+        python "$RUNNER_TEMP/gen_gray.py" > "$RUNNER_TEMP/gen.log" 2>&1 || { echo gray generation failed; tail -40 "$RUNNER_TEMP/gen.log"; exit 1; }
+        echo gray generation completed
+        python - "$WORK" "$RUNNER_TEMP/gray-cards.json" <<'PY'
+        import hashlib, json, sys
+        from pathlib import Path
+        root = Path(sys.argv[1]); out = {}
+        sys.path.insert(0, str(root / 'tools'))
+        import fixedcard_rows as F
+        for path, fid in [('pet-hotel/fukuoka/fukuoka-shi/index.html', 'PHd7ad6c4f'),
+                          ('pet-hotel/hyogo/kobe-shi/index.html', 'PHk57a48d'),
+                          ('pet-hotel/hokkaido/sapporo-shi/index.html', 'PH-HT027')]:
+            text = (root / path).read_text(encoding='utf-8')
+            for m in F._CARD.finditer(text):
+                f = F._FID.search(m.group(0))
+                if f and f[1] == fid:
+                    card = text[m.start():F._end(text, m)]
+                    out[fid] = {'path': path, 'gray_card_sha256': hashlib.sha256(card.encode()).hexdigest(), 'gray_card_bytes': card}
+                    break
+        Path(sys.argv[2]).write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding='utf-8')
+        for k, v in out.items():
+            print('GRAY', k, v['path'], v['gray_card_sha256'])
+            print(v['gray_card_bytes'])
+        print('DIAGNOSTIC3 OK')
+        PY
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: gray-cards-3ca90eab
+        path: ${{ runner.temp }}/gray-cards.json
+        if-no-files-found: error
