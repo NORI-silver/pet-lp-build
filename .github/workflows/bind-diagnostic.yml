@@ -1,0 +1,114 @@
+name: Diagnostic - dump the re-pinned card binds (no proof, no merge)
+'on':
+  push:
+    branches:
+    - diag/h2024-binds-3ca90eab
+permissions:
+  contents: read
+concurrency:
+  group: diag-h2024-binds-3ca90eab
+  cancel-in-progress: false
+jobs:
+  diag:
+    if: github.repository == 'NORI-silver/pet-lp-build'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      GIT_TERMINAL_PROMPT: '0'
+      LC_ALL: C.UTF-8
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      with:
+        ref: ${{ github.sha }}
+        persist-credentials: false
+    - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+      with:
+        python-version: '3.12'
+    - name: Generate with the reviewed patch and dump the hashed cards
+      shell: bash
+      run: |
+        set -euo pipefail
+        export BASE=3ca90eab99c7e755acbb0e3f491563f3f5e9f676
+        export PAYLOAD=payloads/8fdb3ef7a7b10e5ff5c0ad1a3fa0fee36f3c2e4e3e2abe9bf31a37bc1a5db000.json
+        export WORK="$RUNNER_TEMP/diag"
+        mkdir -p "$WORK"
+        test -f "$PAYLOAD"
+        python - <<'PY'
+        import hashlib, json, os, pathlib
+        raw = pathlib.Path(os.environ['PAYLOAD']).read_bytes()
+        print('payload sha256', hashlib.sha256(raw).hexdigest(), 'bytes', len(raw))
+        p = json.loads(raw)
+        print('payload base', p['base'])
+        print('declared paths', p['generated_paths'])
+        pathlib.Path(os.environ['RUNNER_TEMP'], 'source.patch').write_text(p['patch'], encoding='utf-8')
+        pathlib.Path(os.environ['RUNNER_TEMP'], 'declared.json').write_text(json.dumps(p['generated_paths']), encoding='utf-8')
+        PY
+        git clone --quiet --depth=1 --no-tags https://github.com/NORI-silver/pet-lp.git "$WORK/pet"
+        git -C "$WORK/pet" fetch --quiet --depth=1 --no-tags origin "$BASE"
+        git -C "$WORK/pet" checkout --quiet "$BASE"
+        test "$(git -C "$WORK/pet" rev-parse HEAD)" = "$BASE"
+        git -C "$WORK/pet" apply --whitespace=nowarn "$RUNNER_TEMP/source.patch"
+        echo 'patch applied'
+        ( cd "$WORK/pet" && python tools/gen_areas.py . ) > "$RUNNER_TEMP/gen.log" 2>&1 || { echo 'generation failed'; tail -40 "$RUNNER_TEMP/gen.log"; exit 1; }
+        echo 'generation completed'
+        python - <<'PY'
+        import hashlib, json, os, subprocess, sys
+        from pathlib import Path
+        work = Path(os.environ['WORK']) / 'pet'
+        sys.path.insert(0, str(work / 'tools'))
+        import fixedcard_rows as F
+        declared = json.loads((Path(os.environ['RUNNER_TEMP']) / 'declared.json').read_text())
+        base = os.environ['BASE']
+        targets = [('pet-hotel/fukuoka/fukuoka-shi/index.html', 'PHd7ad6c4f', ['受け入れ', '料金']),
+                   ('pet-hotel/hyogo/kobe-shi/index.html', 'PHk57a48d', ['料金']),
+                   ('pet-hotel/hokkaido/sapporo-shi/index.html', 'PH-HT027', ['休み'])]
+        report = {'base': base, 'cards': [], 'changed_paths': None, 'declared_paths': declared}
+        def card_of(text, fid):
+            for m in F._CARD.finditer(text):
+                f = F._FID.search(m.group(0))
+                if f and f[1] == fid:
+                    return text[m.start():F._end(text, m)]
+            return None
+        for path, fid, labels in targets:
+            now = (work / path).read_text(encoding='utf-8')
+            old = subprocess.check_output(['git', '-C', str(work), 'show', base + ':' + path]).decode('utf-8')
+            card_now = card_of(now, fid)
+            card_old = card_of(old, fid)
+            entry = {'path': path, 'fid': fid,
+                     'hashed_card_sha256': hashlib.sha256(card_now.encode()).hexdigest(),
+                     'base_card_sha256': hashlib.sha256(card_old.encode()).hexdigest(),
+                     'hashed_card_bytes': card_now, 'rows': []}
+            for label in labels:
+                found = [m for m in F._ROW.finditer(card_now) if m.group(3) == label]
+                filled = bool(found) and 'data-fcr="1"' in found[0].group(0) and '未確認' not in found[0].group(4)
+                entry['rows'].append({'label': label, 'filled_with_data_fcr': filled,
+                                      'row_html': found[0].group(0) if found else None})
+            other_now = [m.group(0) for m in F._ROW.finditer(card_now) if m.group(3) not in labels]
+            other_old = [m.group(0) for m in F._ROW.finditer(card_old) if m.group(3) not in labels]
+            entry['other_rows_byte_identical'] = other_now == other_old
+            entry['other_row_count'] = len(other_now)
+            report['cards'].append(entry)
+        changed = subprocess.check_output(['git', '-C', str(work), 'status', '--porcelain']).decode()
+        paths = sorted(l[3:].strip() for l in changed.splitlines() if l.strip())
+        report['changed_paths'] = paths
+        report['changed_equals_declared'] = paths == sorted(declared)
+        report['extra'] = sorted(set(paths) - set(declared))
+        report['missing'] = sorted(set(declared) - set(paths))
+        out = Path(os.environ['RUNNER_TEMP']) / 'bind-diagnostic.json'
+        out.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding='utf-8')
+        print(json.dumps({k: v for k, v in report.items() if k != 'cards'}, ensure_ascii=False, indent=1))
+        for c in report['cards']:
+            print('CARD', c['path'], c['fid'], 'hashed', c['hashed_card_sha256'], 'base', c['base_card_sha256'])
+            print('  other_rows_byte_identical', c['other_rows_byte_identical'], 'count', c['other_row_count'])
+            for r in c['rows']:
+                print('  row', r['label'], 'filled', r['filled_with_data_fcr'], (r['row_html'] or '')[:200])
+            print('  hashed card bytes:')
+            print(c['hashed_card_bytes'])
+        print('DIAGNOSTIC OK')
+        PY
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      with:
+        name: bind-diagnostic-3ca90eab
+        path: ${{ runner.temp }}/bind-diagnostic.json
+        if-no-files-found: error
