@@ -1,0 +1,398 @@
+name: Isolated cat-fee corrective inventory, no release
+'on':
+  push:
+    branches:
+      - proof/cat-fee-st3ee7a56-68deb410-r7
+permissions:
+  contents: read
+  actions: read
+  deployments: read
+concurrency:
+  group: cat-fee-corrective-inventory-st3ee7a56
+  cancel-in-progress: false
+jobs:
+  inventory:
+    if: github.repository == 'NORI-silver/pet-lp-build' && github.ref == 'refs/heads/proof/cat-fee-st3ee7a56-68deb410-r7' && github.event.created && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      TZ: Asia/Tokyo
+      LC_ALL: C.UTF-8
+      GIT_CONFIG_NOSYSTEM: '1'
+      GIT_CONFIG_GLOBAL: /dev/null
+      GIT_TERMINAL_PROMPT: '0'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '20'
+      - name: Verify exact cleared predecessor and inventory unchanged native replay
+        id: inventory
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PINNED_CONFIG: >-
+            {"base":"68deb4107a41ead279b14fd947f3f972f03ad6a4","base_controls":{"ext-ids.json":"1af7875c45b87ffe4972744fad52826a49e1a08a2b89e081e19d5f8987bfb404","facility-fixed-v3.js":"eb0a8632017db919844eceb86aeb5cd637d9964554530a3c059e2393b5f6692b","facility.js":"70c214446c44926d66888d2f8eb91d065c0f6a9f9d04d90f7436cb3a9ab11899","find-data-v3/pet-sitter/chiba.json":"351f8e1280b29b4ccd9472ac3ad2abdc9ff55bb6fc084fe2bba123a5446afd92","find-data-v3/pet-sitter/tokyo.json":"2cb4dc4c6f16ddf42f605e946666937834e7f6487bca4f59c23482bed7f9c968","find-data/pet-sitter/chiba.json":"77267902423791d1a7638ad6308071743721d804e42930adb162596579ad76c2","find-data/pet-sitter/tokyo.json":"4d546f204a3887b8c4d55c9d164db762e92eacd5441a2eaf7f568a984ab27311","find-fixed-v3.js":"b9d790de5168cf6f0780cc66300b03d423e1876256c574c90a3d1402d81ff79b","find.js":"84e35e3b0c8f4fdf1c9e4ed318467a9190ba4278c82c189e0929f8338cf44cbe","guide/pet-sitter-cost/index.html":"cf711334d6e388595e9984babdbb7a3027d6537a1b7b70b4b0ac1f5c49037543","llms.txt":"5ea1aef186704a6f036bddd368a32facf9f4bdbac54526b4f5c9767464244eef","pet-hotel/chiba/narita-shi/index.html":"120a6ced6974ee10359a31d58ab64a14825eeefa96f75b77cd7524d6e0211e84","pet-hotel/shizuoka/ph052/index.html":"b6c457728f4ba4a59d2b05f43dc39644c3b7879665a247ac2275e61f6e7bf8c2","pet-sitter/index.html":"643dfeaf93fa16a41c117bf02c4fb2ad91d30fe7cc4470644c43e939c19a580e","pet-sitter/tokyo/index.html":"2533185057742a7d8f57671d5fffa99132f83b4a9d630f769c0e79d96df4f4b1","pet-sitter/tokyo/more.json":"74bea05420127d02c4925d3d5a671624afe0bbb3fa1d31ce138710e4518d2c41","sitemap.xml":"a07b1d9cd8d8a01017c0e9122e78413df4c655721026b4ce989bd6e76381fffc","sitemap_index.xml":"c482b6bb5c16e396347c3830e4162f97fa95e4ad3b854d4b954de527d3d4fc36","sitemaps/guide.xml":"97d800751295dbaf8879a2cb5ad83894edc1b4818347660f09857467434b1896","sitemaps/pet-sitter.xml":"9b64cd389c69dbbe784cbbc21524687bc7615e91f62885e00b3a0b5436c80be8","tools/fixedcard_dry.json":"44147fe419242fd759afcc5e566f9eab0386375e83bd8a6688872a0ad6ec58f5","tools/fixedcard_dry_legacy.json":"870bfec93144a728bb6e168484c923012bdf619e4f9cb1674eed8b5426994aaa","tools/fixedcard_rows.json":"d0977aee16e34d7c59dcc879e6edee879e1aeb73008f481493243a46556da8b6","tools/fixedcard_rows.py":"d1cfcc44d33eeb37a3f67546c0f97c6b3cfe7ea3d295fcfa7b00e6650a07ea0f","tools/gen_areas.py":"55629a6df0471e58dcdbf720d63ae86c42e9cda7055ef6faa2f26bb97bd60c46","tools/lastmod.json":"59bff2784e878f416b719cf5770b16fe9f117bcd9cf906ddb8a326d68cec8b82","tools/sitters.json":"423c07f27f24eb743b9792a208de235c3d9a96aa7760c82c31257f89a6230b04","tools/thin_auto.json":"1c1c00718d6fe1436defde30c4c8d2d3e8a75d33f4ae13d89c0110cbd63075a5","webmcp/data.json":"0ba4849f1dab7b100a928ed5123b8e64fad668955d979defa1aab69dec8754e9"},"base_tree":"edc0f232cdfa28528fb59e96bfcf2af1da2fbe27","corrected_legacy_locks":{"native_sha256":"c1106207b127557c86be3a5adc601f57439a894a4dae54af212167118751d568","projection_sha256":"c53816d9ef187e5dd4c5edd6451d7510c964e7083482fe3ac976ea5b43e28338"},"generator_sha256":"55629a6df0471e58dcdbf720d63ae86c42e9cda7055ef6faa2f26bb97bd60c46","measured_patch_policy":{"exact_source_and_visible":{"find-data-v3/pet-sitter/tokyo.json":{"bytes":1108382,"sha256":"10c74d90770394a7432ed638c2902e7ef24591bfe692772e440105d8c8113d22"},"find-data/pet-sitter/tokyo.json":{"bytes":1093660,"sha256":"8210e77a4f33d9968e9940d9bb2bfcc42d7ac956f77ef120d5ac340b14efb883"},"guide/pet-sitter-cost/index.html":{"bytes":12348,"sha256":"e9185cf7fa1cd7c7c514044dc9682ea7cfc85a871882ebb694de5dba32b9d647"},"pet-sitter/tokyo/index.html":{"bytes":634465,"sha256":"87b6ccf208f3369b024ad56db9df9b4b4b8ea19e121a8882dd524d62fe22ee1e"},"tools/fixedcard_dry_legacy.json":{"bytes":631,"sha256":"eabb4e4585fe426f69836a5d12a2d8ad7f205d1f761b5778b112575d29becf10"},"tools/sitters.json":{"bytes":590,"sha256":"049605ddd5f96262b67b102483570176fb609132a4ae4a602567aec7c8d64f47"}},"max_by_metadata_path":{"sitemap.xml":2048,"sitemap_index.xml":2048,"sitemaps/pet-sitter.xml":2048,"tools/lastmod.json":2048},"max_uncompressed_total_bytes":2858268},"patch_sha256":"fc47facd154f4be85f31b6f89d378771a78e1a9adee1622386873f155439d8d9","production":{"deploy":8881528768,"pages":52113863573,"pages_job":161142832011,"seo":52113863588},"public_controls":{"ext-ids.json":"1af7875c45b87ffe4972744fad52826a49e1a08a2b89e081e19d5f8987bfb404","facility-fixed-v3.js":"eb0a8632017db919844eceb86aeb5cd637d9964554530a3c059e2393b5f6692b","find-data-v3/pet-sitter/tokyo.json":"2cb4dc4c6f16ddf42f605e946666937834e7f6487bca4f59c23482bed7f9c968","find-data/pet-sitter/chiba.json":"77267902423791d1a7638ad6308071743721d804e42930adb162596579ad76c2","find-data/pet-sitter/tokyo.json":"4d546f204a3887b8c4d55c9d164db762e92eacd5441a2eaf7f568a984ab27311","find-fixed-v3.js":"b9d790de5168cf6f0780cc66300b03d423e1876256c574c90a3d1402d81ff79b","guide/pet-sitter-cost/index.html":"cf711334d6e388595e9984babdbb7a3027d6537a1b7b70b4b0ac1f5c49037543","pet-hotel/chiba/narita-shi/index.html":"120a6ced6974ee10359a31d58ab64a14825eeefa96f75b77cd7524d6e0211e84","pet-hotel/shizuoka/ph052/index.html":"b6c457728f4ba4a59d2b05f43dc39644c3b7879665a247ac2275e61f6e7bf8c2","pet-sitter/index.html":"643dfeaf93fa16a41c117bf02c4fb2ad91d30fe7cc4470644c43e939c19a580e","pet-sitter/tokyo/index.html":"2533185057742a7d8f57671d5fffa99132f83b4a9d630f769c0e79d96df4f4b1","pet-sitter/tokyo/more.json":"74bea05420127d02c4925d3d5a671624afe0bbb3fa1d31ce138710e4518d2c41"},"runner_main":"cb816b389700739328668ba1f966bb9786906d5e","source":{"tools/fixedcard_dry_legacy.json":["870bfec93144a728bb6e168484c923012bdf619e4f9cb1674eed8b5426994aaa","dc6063c3e330e03cf6ce103e930a92ba124f53b2c9d0ea21d1c759ea351007ab"],"tools/sitters.json":["423c07f27f24eb743b9792a208de235c3d9a96aa7760c82c31257f89a6230b04","52634643f89db352f623a616036089391ddcd651cd986ab2d87586e1ff7650df"]},"targeted_visible":{"find-data-v3/pet-sitter/tokyo.json":"f74dcb6d30a4c46a180d4051417ea9bf5fda17e1ae52666a1abcf5ed72945a07","find-data/pet-sitter/tokyo.json":"c53816d9ef187e5dd4c5edd6451d7510c964e7083482fe3ac976ea5b43e28338","guide/pet-sitter-cost/index.html":"2b55840d50d86f9eb47405d3e2f99644aef1639353f85045d66a6c141f76d0b2","pet-sitter/tokyo/index.html":"210c37ea5dd48d7057200ecd10d62553991b63b98c0a9476ecbc73c45ffffc97"},"untouched":["tools/fixedcard_rows.json","tools/fixedcard_dry.json","tools/thin_auto.json","find-data/pet-sitter/chiba.json","find-data-v3/pet-sitter/chiba.json","pet-sitter/index.html","pet-sitter/tokyo/more.json","llms.txt","webmcp/data.json","ext-ids.json","find-fixed-v3.js","facility-fixed-v3.js","find.js","facility.js","sitemaps/guide.xml","tools/gen_areas.py","tools/fixedcard_rows.py"]}
+          PATCH_B64: >-
+            ZGlmZiAtLWdpdCBhL3Rvb2xzL2ZpeGVkY2FyZF9kcnlfbGVnYWN5Lmpzb24gYi90b29scy9maXhlZGNhcmRfZHJ5X2xlZ2FjeS5qc29uCi0tLSBhL3Rvb2xzL2ZpeGVkY2FyZF9kcnlfbGVnYWN5Lmpzb24KKysrIGIvdG9vbHMvZml4ZWRjYXJkX2RyeV9sZWdhY3kuanNvbgpAQCAtNyw4ICs3LDggQEAKICAgICJwcm9qZWN0aW9uX3NoYTI1NiI6ICI3NzI2NzkwMjQyMzc5MWQxYTc2MzhhZDYzMDgwNzE3NDM3MjFkODA0ZTQyOTMwYWRiMTYyNTk2NTc5YWQ3NmMyIgogICB9LAogICAiZmluZC1kYXRhL3BldC1zaXR0ZXIvdG9reW8uanNvbiI6IHsKLSAgICJuYXRpdmVfc2hhMjU2IjogImM0MzFiMDQ0NDA4MTI5Y2E1MTNkMjczYjNhMjAzNTA1MGE0ZTc2Y2JmOTgxMWU3YTU5NjM0ZDRkZDA5NmEyY2IiLAotICAgInByb2plY3Rpb25fc2hhMjU2IjogIjRkNTQ2ZjIwNGEzODg3YjhjNGQ1NWM5ZDE2NGRiNzYyZTkyZWFjZDU0NDFhMmVhZjdmNTY4YTk4NGFiMjczMTEiCisgICAibmF0aXZlX3NoYTI1NiI6ICJjMTEwNjIwN2IxMjc1NTdjODZiZTNhNWFkYzYwMWY1NzQzOWE4OTRhNGRhZTU0YWYyMTIxNjcxMTg3NTFkNTY4IiwKKyAgICJwcm9qZWN0aW9uX3NoYTI1NiI6ICJjNTM4MTZkOWVmMTg3ZTVkZDRjNWVkZDY0NTFkNzUxMGM5NjRlNzA4MzQ4MmZlM2FjOTc2ZWE1YjQzZTI4MzM4IgogICB9CiAgfQogfQpkaWZmIC0tZ2l0IGEvdG9vbHMvc2l0dGVycy5qc29uIGIvdG9vbHMvc2l0dGVycy5qc29uCi0tLSBhL3Rvb2xzL3NpdHRlcnMuanNvbgorKysgYi90b29scy9zaXR0ZXJzLmpzb24KQEAgLTEyMjU3LDExICsxMjI1NywxMSBAQAogICAgIH0sCiAgICAgewogICAgICAiayI6ICLmlpnph5EiLAotICAgICAidiI6ICLjgYrkuJboqbHlhoXlrrnvvJoxLDAwMOWGhigx5Yy544GU44GoKSIsCisgICAgICJ2IjogIueMqzLljLnjgb7jgacx5ZueMyw1MDDlhobvvIjmu57lnKjntIQ2MOWIhu+8ieOAgTHljLnov73liqDjgZTjgajjgavvvIs1MDDlhobjgILliJ3lm57jgqvjg6vjg4bkvZzmiJDjga8x5Yy5MSwwMDDlhobjgILlh7rlvLXosrvjga/niYfpgZPot53pm6LliKXjgIHlvZPml6Xjgq3jg6Pjg7Pjgrvjg6vmlpkxMDDvvIXjgIIiLAogICAgICAic3JjIjogImh0dHBzOi8vd3d3Lm5la29ub3J1c3ViYW4uY29tL2JsYW5rLTEiLAogICAgICAiYnkiOiAic2l0ZSIsCi0gICAgICJjaGVja2VkIjogIjIwMjYtMTItMDMiLAotICAgICAieWVuIjogMTAwMAorICAgICAiY2hlY2tlZCI6ICIyMDI2LTEyLTI2IiwKKyAgICAgInllbiI6IDM1MDAKICAgICB9CiAgICBdLAogICAgImNoZWNrZWQiOiAiMjAyNi0xMS0yMyIsCg==
+        run: |
+          set -euo pipefail
+          unset PYTHONOPTIMIZE PYTHONPATH PYTHONSTARTUP NODE_OPTIONS NODE_PATH CHIP_MAX APPLY_PREFILL_ONLY EXT_TEST_SOURCE GIT_INDEX_FILE GIT_DIR GIT_WORK_TREE
+          proof=$(mktemp -d "$RUNNER_TEMP/cat-fee-verifier.XXXXXXXX")
+          cat >"$proof/verifier.py" <<'CAT_VERIFIER_END'
+          # Exact cat-fee inventory proposal. This verifier never deploys or submits a form.
+          import base64, datetime as dt, hashlib, json, os, pathlib, re, runpy, stat, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request, xml.etree.ElementTree as ET
+
+          P = pathlib.Path
+          JST = dt.timezone(dt.timedelta(hours=9), 'JST')
+          GEN = 'tools/gen_areas.py'
+          SOURCE = 'tools/sitters.json'
+          GUARD = 'tools/fixedcard_dry_legacy.json'
+          REG = 'tools/fixedcard_rows.json'
+          DRY = 'tools/fixedcard_dry.json'
+          LEG = 'find-data/pet-sitter/tokyo.json'
+          CHI = 'find-data/pet-sitter/chiba.json'
+          STATIC = 'pet-sitter/tokyo/index.html'
+          GUIDE = 'guide/pet-sitter-cost/index.html'
+          LM = 'tools/lastmod.json'
+          SITE = 'https://pet.shiokonbu.com/'
+          TOKYO_URL = SITE + 'pet-sitter/tokyo/'
+          GUIDE_URL = SITE + 'guide/pet-sitter-cost/'
+          RELEASE = 'https://github.com/NORI-silver/pet-lp.git'
+          BUILDER = 'https://github.com/NORI-silver/pet-lp-build.git'
+          FILE = '.github/workflows/cat-fee-corrective-inventory.yml'
+          YAML_REPO = 'NORI-silver/pet-lp-build'
+          BRANCH = 'refs/heads/proof/cat-fee-st3ee7a56-68deb410-r7'
+          SID = 'St3ee7a56'
+          DATE = '2026-12-28'
+          OLD = 'お世話内容：1,000円(1匹ごと)'
+          NEW = '猫2匹まで1回3,500円（滞在約60分）、1匹追加ごとに＋500円。初回カルテ作成は1匹1,000円。出張費は片道距離別、当日キャンセル料100％。'
+          SITEMAPS = ['sitemap.xml', 'sitemaps/pet-sitter.xml', 'sitemaps/guide.xml', 'sitemap_index.xml']
+          METADATA = {LM, 'sitemap.xml', 'sitemaps/pet-sitter.xml', 'sitemap_index.xml'}
+          DIAGNOSTIC_MAX = 65536
+
+          class Hold(Exception): pass
+
+          def require(value, code):
+              if not value: raise Hold(code)
+
+          def sha(b): return hashlib.sha256(b).hexdigest()
+          def content(p): return p.read_bytes()
+          def obj(p): return json.loads(content(p))
+          def jsonbytes(a): return (json.dumps(a, ensure_ascii=True, sort_keys=True, indent=2) + '\n').encode('ascii')
+          def dump(p, a): p.write_bytes(jsonbytes(a))
+          def now(): return dt.datetime.now(JST)
+          def date_guard(): require(now().date().isoformat() == DATE, 'JST calendar date changed')
+          def git(d, *a): return subprocess.check_output(['git', '-C', str(d), '-c', 'core.hooksPath=/dev/null', *a], stderr=subprocess.PIPE)
+          def remote(repo):
+              body = subprocess.check_output(['git','ls-remote','--refs',repo,'refs/heads/main'],stderr=subprocess.PIPE).decode().split('\t')
+              require(len(body) == 2 and body[1].strip() == 'refs/heads/main' and re.fullmatch('[0-9a-f]{40}', body[0]), 'invalid upstream default ref')
+              return body[0]
+
+          def clean(d): return git(d, 'status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignored') == b''
+
+          def paths(d):
+              return sorted(x.decode('utf-8', 'strict') for x in git(d,'diff','--no-renames','--name-only','-z','HEAD','--').split(b'\x00') if x)
+
+          def extra(d):
+              return {k: [x.decode('utf-8', 'backslashreplace') for x in git(d,'ls-files','-z','--others','--exclude-standard',*flags).split(b'\x00') if x] for k,flags in [('ignored',['--ignored']),('untracked',[])]}
+
+          def fingerprint(d, rel):
+              p = d/rel
+              if not p.exists() and not p.is_symlink(): return {'mode':'deleted'}
+              mode = p.lstat().st_mode
+              if not stat.S_ISREG(mode): return {'mode':oct(mode)}
+              body = content(p)
+              return {'mode':'100755' if mode & stat.S_IXUSR else '100644','sha256':sha(body),'bytes':len(body)}
+
+          def bodyhash(p):
+              t = p.read_text('utf-8')
+              m = re.search(r'<main.*?</main>',t,re.S)
+              t = re.sub(r'<(script|style)\b.*?</\1>','',m[0] if m else t,flags=re.S)
+              t = re.sub(r'<[^>]+>',' ',t)
+              t = re.sub(r'\s+',' ',t).strip()
+              return 't:' + hashlib.sha1(t.encode('utf-8')).hexdigest()[:16]
+
+          def snapshot_run(checkpoint, pin):
+              date_guard()
+              require(sys.version_info[:2] == (3,12) and sys.implementation.name == 'cpython' and sys.flags.optimize == 0,'wrong native interpreter')
+              root=P.cwd(); script=(root/GEN).resolve(); data=content(script)
+              require(sha(data)==pin,'native generator bytes changed')
+              src=data.decode('utf-8').splitlines(); lines={}
+              for key,needle in [('early','guide_modified = '),('late','import fixedcard_rows')]:
+                  found=[i for i,line in enumerate(src,1) if line.startswith(needle)]
+                  require(len(found)==1,'checkpoint line absent or ambiguous')
+                  lines[found[0]]=key
+              seen={}
+              def line_tracer(frame,event,arg):
+                  key=lines.get(frame.f_lineno) if event=='line' else None
+                  if key:
+                      require(key not in seen,'checkpoint duplicated')
+                      date_guard()
+                      if key=='early':
+                          seen[key]={TOKYO_URL:bodyhash(root/STATIC), GUIDE_URL:bodyhash(root/GUIDE)}
+                      else:
+                          seen[key]={p:sha(content(root/p)) for p in (LEG,CHI,REG,DRY,GUARD)}
+                  return line_tracer
+              def tracer(frame,event,arg):
+                  return line_tracer if event=='call' and frame.f_code.co_filename==str(script) and frame.f_code.co_name=='<module>' else None
+              sys.path.insert(0,str(script.parent)); sys.argv=[str(script),'.']
+              sys.settrace(tracer)
+              try: runpy.run_path(str(script),run_name='__main__')
+              finally: sys.settrace(None)
+              date_guard()
+              require(set(seen)=={'early','late'},'native checkpoints missing')
+              dump(checkpoint,seen)
+
+          def source_verify(base, cand, cfg):
+              for p,pair in cfg['source'].items():
+                  require(sha(content(base/p))==pair[0] and sha(content(cand/p))==pair[1],'source body pin failed')
+              a,b=obj(base/SOURCE),obj(cand/SOURCE)
+              for j,is_new in ((a,False),(b,True)):
+                  hits=[f for r in j['sitters'] if r['id']==SID for f in r['facts'] if f['k']=='料金']
+                  require(len(hits)==1,'target fact ambiguity')
+                  f=hits[0]
+                  if not is_new:
+                      old=dict(f)
+                      require(f['v']==OLD and f['yen']==1000,'old fee premise changed')
+                  else:
+                      require(f==dict(old,v=NEW,yen=3500,checked='2026-12-26'),'proposed fee scope changed')
+                      f.clear(); f.update(old)
+              require(a==b,'unrelated sitter source changed')
+              a,b=obj(base/GUARD),obj(cand/GUARD)
+              old,new=a['assets'][LEG],b['assets'][LEG]
+              require(new==cfg['corrected_legacy_locks'] and set(old)==set(new)=={'native_sha256','projection_sha256'} and all(old[k]!=new[k] for k in old),'legacy guard semantic mismatch')
+              b['assets'][LEG]=old
+              require(a==b and a['assets'][CHI]==b['assets'][CHI],'non-Tokyo guard changed')
+
+          def xmlseq(file):
+              top=ET.parse(file).getroot(); rows=[]
+              for e in top:
+                  row={c.tag.rsplit('}',1)[-1]:c.text for c in e}
+                  require(set(row)=={'loc','lastmod'} and row['loc'] and row['lastmod'],'bad sitemap row')
+                  rows.append((row['loc'],row['lastmod']))
+              require(len({u for u,d in rows})==len(rows),'duplicate sitemap URL')
+              return rows
+
+          def sitemap_verify(base,cand,old_checkpoint,new_checkpoint):
+              a,b=obj(base/LM),obj(cand/LM)
+              require(list(a)==list(b),'lastmod URL inventory changed')
+              expected={}
+              for u,h in old_checkpoint['early'].items():
+                  require(a[u][0]==h,'base native pre-overlay ledger hash mismatch')
+                  new=new_checkpoint['early'][u]
+                  expected[u]=[new,a[u][1] if h==new else DATE]
+              modified={u for u in set(a)&set(b) if a[u]!=b[u]}
+              require(TOKYO_URL in modified and modified.issubset(expected) and all(b[u]==h for u,h in expected.items()),'lastmod URL, hash or date drift')
+              reports={'ledger':{u:{'old':a[u],'new':b[u]} for u in sorted(expected)}}
+              new_category_dates={}
+              for p in SITEMAPS[:3]:
+                  aa,bb=xmlseq(base/p),xmlseq(cand/p)
+                  require([u for u,d in aa]==[u for u,d in bb],'sitemap URL sequence changed')
+                  old,new=dict(aa),dict(bb)
+                  changes={u:[old[u],new[u]] for u in old if old[u]!=new[u]}
+                  expected=({TOKYO_URL:[old[TOKYO_URL],DATE]} if TOKYO_URL in old and old[TOKYO_URL]!=DATE else {})
+                  require(changes==expected,'unexpected sitemap date diff')
+                  if p!='sitemap.xml':
+                      new_category_dates[SITE+p]=(max(old.values()),max(new.values()))
+                  reports[p]=changes
+              aa,bb=xmlseq(base/SITEMAPS[-1]),xmlseq(cand/SITEMAPS[-1]); old,new=dict(aa),dict(bb)
+              require([u for u,d in aa]==[u for u,d in bb],'sitemap index membership changed')
+              changes={u:[old[u],new[u]] for u in old if old[u]!=new[u]}
+              expected={u:[a,b] for u,(a,b) in new_category_dates.items() if a!=b}
+              require(changes==expected,'sitemap index date drift')
+              reports[SITEMAPS[-1]]=changes
+              return reports
+
+          def child_env(work):
+              keys=('PATH','LC_ALL','LANG','TZ','GIT_CONFIG_NOSYSTEM','GIT_CONFIG_GLOBAL','GIT_TERMINAL_PROMPT')
+              return {**{k:os.environ[k] for k in keys if k in os.environ},'HOME':str(work),'TMPDIR':str(work),'PYTHONDONTWRITEBYTECODE':'1','PYTHONUNBUFFERED':'1'}
+
+          def native(base, stage, work, cfg):
+              date_guard(); at=now().isoformat(); log=work/(stage+'.raw.log'); chk=work/(stage+'.checkpoint.json')
+              with log.open('wb') as fp:
+                  rc=subprocess.run([sys.executable,'-I','-B',str(P(__file__).resolve()),'native',str(chk),cfg['generator_sha256']],cwd=base,env=child_env(work),stdout=fp,stderr=subprocess.STDOUT, timeout=1400, check=False).returncode
+              date_guard(); require(rc==0,'native '+stage+' failed; raw log left in ephemeral scratch')
+              return {**obj(chk),'start':at,'end':now().isoformat(),'native_log_sha256':sha(content(log))}
+
+          def build_worktree(r,d,commit):
+              git(r,'worktree','add','--quiet','--detach',str(d),commit)
+              require(git(d,'rev-parse','HEAD').decode().strip()==commit and clean(d),'fresh worktree integrity failed')
+
+          def check_repo(candidate, stage_dir):
+              checks=[('python:'+name,[sys.executable,'tools/'+name+'.py','.']) for name in ('seo_check','rules_check','feedback_check','consistency_check')]
+              node=sorted((candidate/'tests').glob('*.test.cjs'))
+              require(bool(node),'expected native no-send test suite absent')
+              checks.extend(('node:'+p.name,['node',str(p)]) for p in node)
+              status={}
+              for i,(name,cmd) in enumerate(checks):
+                  date_guard()
+                  with (stage_dir/f'check{i}.raw.log').open('wb') as fp:
+                      rc=subprocess.run(cmd,cwd=candidate,env=child_env(stage_dir),stdout=fp,stderr=subprocess.STDOUT,timeout=180,check=False).returncode
+                  require(rc==0,'standard/no-send check failed: '+name)
+                  status[name]='PASS'
+              require(clean(candidate),'standard checks changed candidate')
+              return status
+
+          def commit_isolated(r, cand, cfg, checkout):
+              git(cand,'add','--update','--'); require(not git(cand,'diff','--name-only','--'),'worktree drift after staging to scratch index')
+              git(cand,'-c','user.name=Corrective inventory','-c','user.email=build-verification@users.noreply.github.com','-c','commit.gpgsign=false','commit','--quiet','-m','Ephemeral cat-fee inventory candidate')
+              commit=git(cand,'rev-parse','HEAD').decode().strip()
+              require(clean(cand) and git(cand,'show','-s','--format=%P',commit).decode().strip()==checkout,'ephemeral candidate commit invalid')
+              return commit,git(cand,'rev-parse','HEAD^{tree}').decode().strip()
+
+          def fetch(url, cap):
+              headers={'Cache-Control':'no-cache','Accept-Encoding':'identity','User-Agent':'cat-fee-inventory-public-readback'}
+              token=os.environ.get('GH_TOKEN','')
+              if token and urllib.parse.urlsplit(url).hostname=='api.github.com':
+                  headers['Authorization']='Bearer '+token
+              req=urllib.request.Request(url,headers=headers)
+              try:
+                  with urllib.request.urlopen(req,timeout=12) as response:
+                      require(response.status==200 and response.geturl()==url,'public source redirect or not status 200')
+                      raw=response.read(cap+1)
+              except urllib.error.HTTPError as exc:
+                  raise Hold('public source unavailable (HTTP '+str(exc.code)+')') from None
+              require(len(raw)<=cap,'public source exceeded byte bound')
+              return raw
+
+          def production(cfg, with_bytes):
+              api='https://api.github.com/repos/NORI-silver/pet-lp'
+              fresh='?_='+str(int(time.time()))
+              rd=lambda p:json.loads(fetch(api+p+fresh,1000000))
+              d=cfg['production']
+              for key,name in [('pages','pages'),('seo','SEO check')]:
+                  v=rd('/actions/runs/'+str(d[key])); require(v['id']==d[key] and v['head_sha']==cfg['base'] and v['head_branch']=='main' and v['name']==name and v['status']=='completed' and v['conclusion']=='success','exact predecessor '+key+' is not green')
+                  jobs=rd('/actions/runs/'+str(d[key])+'/jobs')['jobs']; require(jobs and all(j['head_sha']==cfg['base'] and j['status']=='completed' and j['conclusion']=='success' for j in jobs),'exact predecessor '+key+' job not green')
+                  if key=='pages': require(any(j['id']==d['pages_job'] and j['name']=='deploy' for j in jobs),'exact predecessor deploy job changed')
+              p='/deployments/'+str(d['deploy']); v=rd(p); z=rd(p+'/statuses')[0]
+              require(v['id']==d['deploy'] and v['sha']==cfg['base'] and v['ref']=='main' and v['environment']=='github-pages' and z['state']=='success' and z['environment_url']==SITE and z['log_url']=='https://github.com/NORI-silver/pet-lp/actions/runs/'+str(d['pages'])+'/job/'+str(d['pages_job']),'exact public predecessor deploy not active')
+              assets={}
+              if with_bytes:
+                  for rel,pin in cfg['public_controls'].items():
+                      require(re.fullmatch(r'[a-z0-9][a-z0-9/_.-]+',rel) and '..' not in rel,'invalid public control path')
+                      url=SITE+rel
+                      if rel.endswith('/index.html'): url=url.removesuffix('index.html')
+                      actual=sha(fetch(url,6000000)); require(actual==pin,'predecessor public asset changed: '+rel); assets[rel]=actual
+              return {'deployment':d,'exact_public_control_sha256':assets}
+
+          def verify_build_child(cfg, work):
+              date_guard()
+              nowj=now(); stop=dt.datetime.combine(nowj.date()+dt.timedelta(days=1),dt.time(),JST)
+              require((stop-nowj).total_seconds()>=105*60,'insufficient JST date margin')
+              require(os.environ.get('GITHUB_REPOSITORY')==YAML_REPO and os.environ.get('GITHUB_REF')==BRANCH and os.environ.get('GITHUB_EVENT_NAME')=='push' and os.environ.get('GITHUB_RUN_ATTEMPT')=='1','non-first proof branch event')
+              child=os.environ.get('GITHUB_SHA',''); e=obj(P(os.environ['GITHUB_EVENT_PATH']))
+              require(re.fullmatch('[0-9a-f]{40}',child) and e.get('created') is True and e.get('before')=='0'*40 and e.get('after')==child and e.get('ref')==BRANCH,'push did not create the exact branch once')
+              require(remote(RELEASE)==cfg['base'] and remote(BUILDER)==cfg['runner_main'],'upstream pin drift before run')
+              runner=work/'runner-read-only'; runner.mkdir(); git(runner,'init','-q','--object-format=sha1'); git(runner,'fetch','--quiet','--depth=2','--no-tags',BUILDER,child)
+              require(git(runner,'rev-parse','FETCH_HEAD').decode().strip()==child and git(runner,'show','-s','--format=%P',child).decode().strip()==cfg['runner_main'],'wrong proof commit parent')
+              require(git(runner,'diff','--no-renames','--name-status',cfg['runner_main'],child).decode().strip()=='A\t'+FILE,'unexpected proof commit path')
+              entry=git(runner,'ls-tree',child,'--',FILE).decode().strip(); require(re.fullmatch('100644 blob [0-9a-f]{40}\t'+re.escape(FILE),entry),'proof commit does not have one normal workflow blob')
+              raw=git(runner,'show',child+':'+FILE)
+              return {'head':child,'workflow_sha256':sha(raw),'parent':cfg['runner_main']}
+
+          def patch_policy(cfg, chunks, exact):
+              policy=cfg['measured_patch_policy']; pinned=policy['exact_source_and_visible']; meta=policy['max_by_metadata_path']
+              require(set(pinned)==set(cfg['targeted_visible'])|{SOURCE,GUARD} and set(meta)==METADATA and not set(pinned)&set(meta),'bad measured patch policy')
+              require(set(pinned).issubset(chunks) and set(chunks).issubset(set(pinned)|set(meta)),'extra or missing exact diff chunk')
+              require(all(type(v) is int and 0<v<=2048 for v in meta.values()),'metadata allowance not in reviewed bound')
+              seen={p:{'bytes':len(b),'sha256':sha(b)} for p,b in chunks.items()}
+              require(all(seen[p]==pin for p,pin in pinned.items()),'exact source or target diff chunk does not match measurement')
+              require(all(0<len(chunks[p])<=v for p,v in meta.items() if p in chunks),'one metadata diff chunk exceeds its independent cap')
+              limit=sum(x['bytes'] for x in pinned.values())+sum(meta.values())
+              require(limit==policy['max_uncompressed_total_bytes'] and limit<3000000 and 0<len(exact)<=limit and exact==b''.join(chunks[p] for p in sorted(chunks)), 'full exact patch exceeds or differs from measured parts')
+              return {'patch_bytes':len(exact),'patch_sha256':sha(exact),'max_uncompressed_total_bytes':limit,'parts':seen}
+
+          def run(cfg,out,work,report):
+              report['runner_child']=verify_build_child(cfg,work)
+              report['exact_main_production']=production(cfg,with_bytes=True)
+              checkout=cfg['base']; repo=work/'local-repo'; repo.mkdir(); git(repo,'init','-q','--object-format=sha1'); git(repo,'fetch','--quiet','--no-tags','--depth=1',RELEASE,checkout)
+              require(git(repo,'rev-parse','FETCH_HEAD').decode().strip()==checkout and git(repo,'rev-parse','FETCH_HEAD^{tree}').decode().strip()==cfg['base_tree'],'release base tree mismatch')
+              base=work/'baseline'; cand=work/'transition'; repeat=work/'repeat'
+              build_worktree(repo,base,checkout)
+              require(all(sha(content(base/p))==v for p,v in cfg['base_controls'].items()),'exact base controls changed')
+              report['checks']={}; b=native(base,'baseline',work,cfg); report['checks']['baseline']={'checkpoints':b,'tracked_paths_dirty':paths(base),'extras':extra(base)}
+              require(clean(base),'B-to-B native replay was not clean')
+              old_guard=obj(base/GUARD)['assets']; require(all(b['late'][p]==old_guard[p]['native_sha256'] and sha(content(base/p))==old_guard[p]['projection_sha256'] for p in (LEG,CHI)),'baseline legacy dry proof failed')
+              build_worktree(repo,cand,checkout)
+              blob=base64.b64decode(os.environ['PATCH_B64'],validate=True); require(sha(blob)==cfg['patch_sha256'],'reviewed patch bytes changed')
+              patch=work/'reviewed-source.patch'; patch.write_bytes(blob)
+              git(cand,'apply','--check','--index',str(patch)); git(cand,'apply','--index',str(patch))
+              source_list=git(cand,'diff','--cached','--no-renames','--name-status').decode().splitlines()
+              require(source_list==['M\t'+p for p in sorted([SOURCE,GUARD])] and not any(extra(cand).values()),'source scope is not the exact two files')
+              source_verify(base,cand,cfg)
+              t=native(cand,'transition',work,cfg); changed=paths(cand); extras=extra(cand)
+              full={p:{'before':fingerprint(base,p),'after':fingerprint(cand,p)} for p in changed}
+              visible=cfg['targeted_visible']
+              expected={SOURCE,GUARD}|set(visible)|METADATA
+              unexplained=set(changed)-expected
+              report['checks']['transition']={'early_late_checkpoints':t,'observed_tracked':full,'extras':extras,'unexplained':sorted(unexplained)}
+              require(not any(extras.values()) and not unexplained and ({SOURCE,GUARD}|set(visible)|{LM}).issubset(changed),'unexpected exact inventory; metadata only, no candidate patch')
+              require(all(x['before']['mode']==x['after']['mode']=='100644' for x in full.values()),'file creation, deletion, or mode change')
+              require(all(full[p]['after']['sha256']==v for p,v in visible.items()),'target card or guide byte projections did not match')
+              source_verify(base,cand,cfg)
+              require(all(sha(content(base/p))==sha(content(cand/p)) for p in cfg['untouched']),'independent control body changed')
+              tguards=obj(cand/GUARD)['assets']; require(all(t['late'][p]==tguards[p]['native_sha256'] and sha(content(cand/p))==tguards[p]['projection_sha256'] for p in (LEG,CHI)) and t['late'][CHI]==b['late'][CHI],'candidate legacy dry proof failed')
+              report['checks']['indexing']=sitemap_verify(base,cand,b,t)
+              commit,tree=commit_isolated(repo,cand,cfg,checkout); report['candidate']={'ephemeral_checkout':commit,'exact_tree':tree}
+              build_worktree(repo,repeat,commit); r=native(repeat,'repeat',work,cfg); report['checks']['repeat']={'checkpoints':r,'tracked_paths_dirty':paths(repeat),'extras':extra(repeat)}
+              require(clean(repeat) and r['early']==t['early'] and r['late']==t['late'] and git(repeat,'rev-parse','HEAD^{tree}').decode().strip()==tree,'T-to-T native replay was not clean')
+              report['checks']['standard_no_send']=check_repo(cand,work)
+              date_guard(); require(remote(RELEASE)==checkout and remote(BUILDER)==cfg['runner_main'],'upstream pins moved before evidence')
+              production(cfg,with_bytes=False)
+              diff_args=('diff','--no-ext-diff','--binary','--full-index','--unified=0','--no-renames',checkout,commit,'--')
+              parts={p:git(cand,*diff_args,p) for p in changed}
+              exact=git(cand,*diff_args)
+              report['measured_exact_patch']=patch_policy(cfg,parts,exact)
+              raw=git(cand,'diff','--raw','--no-abbrev','--no-renames',checkout,commit,'--')
+              require(len(raw)<=16384 and len(raw.splitlines())==len(changed),'sanitized mode/delta mismatch')
+              (out/'exact.patch').write_bytes(exact); (out/'mode-blob-delta.txt').write_bytes(raw)
+              (out/'replay.txt').write_text('B -> B PASS\nB + reviewed source -> T PASS\nT -> T PASS\nZero tracked, untracked, or ignored drift at the clean checkpoints.\nNot a release or a live browser result.\n', encoding='utf-8')
+              report['status']='inventory complete only; independent path/output/browser review still required; no staging or release'
+
+          def main():
+              if sys.argv[1:2]==['native']:
+                  snapshot_run(P(sys.argv[2]),sys.argv[3]); return 0
+              out=P(os.environ['RUNNER_TEMP'])/'cat-fee-inventory-artifact'; out.mkdir(exist_ok=False)
+              cfg=json.loads(os.environ['PINNED_CONFIG']); report={'base':cfg['base'],'base_tree':cfg['base_tree'],'source_patch_sha256':cfg['patch_sha256'],'runner_main':cfg['runner_main'],'status':'held','scope':'non-release inventory using only public repository inputs; no private source material, contact or live mutation','start_jst':now().isoformat(),'interpreter':sys.version.split()[0]}
+              try:
+                  require(os.environ.get('TZ')=='Asia/Tokyo' and sys.version_info[:2]==(3,12) and sys.implementation.name=='cpython' and sys.flags.optimize==0,'execution environment mismatch')
+                  with tempfile.TemporaryDirectory(prefix='cat-fee-inventory-',dir=os.environ['RUNNER_TEMP']) as tmp: run(cfg,out,P(tmp),report)
+                  rc=0
+              except Hold as e:
+                  report['hold_reason']=str(e); rc=1
+              except Exception as e:
+                  report['hold_reason']='Execution stopped: '+type(e).__name__+'; no raw stack or web content published'; rc=1
+              report['finish_jst']=now().isoformat(); detail=jsonbytes(report)
+              if len(detail)>DIAGNOSTIC_MAX:
+                  rc=1
+                  report={'base':cfg['base'],'runner_main':cfg['runner_main'],'status':'held','hold_reason':'diagnostic exceeded bounded metadata capacity; no body evidence retained','full_diagnostic_bytes':len(detail),'full_diagnostic_sha256':sha(detail),'finish_jst':now().isoformat()}
+              if rc:
+                  for filename in ('exact.patch','mode-blob-delta.txt','replay.txt'):
+                      (out/filename).unlink(missing_ok=True)
+              dump(out/'inventory.json',report)
+              parts=sorted(out.iterdir()); (out/'SHA256SUMS').write_text(''.join(sha(content(p))+'  '+p.name+'\n' for p in parts),encoding='ascii')
+              with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf-8') as fp: fp.write('artifact_ready=true\n')
+              print('Sanitized cat-fee inventory ready for independent review' if not rc else 'Held: see sanitized diagnostic artifact')
+              return rc
+
+          if __name__=='__main__': sys.exit(main())
+          CAT_VERIFIER_END
+          test "$(sha256sum "$proof/verifier.py" | cut -d' ' -f1)" = '5a618a1fffb99943b6735535537be8ce041ce6699ddcecb52be1fa2bc8c1e44f'
+          python -I -B "$proof/verifier.py"
+      - name: Retain one-day sanitized inventory, not a release
+        if: ${{ !cancelled() && steps.inventory.outputs.artifact_ready == 'true' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cat-fee-corrective-inventory-st3ee7a56-68deb410-r7
+          path: |
+            ${{ runner.temp }}/cat-fee-inventory-artifact/inventory.json
+            ${{ runner.temp }}/cat-fee-inventory-artifact/exact.patch
+            ${{ runner.temp }}/cat-fee-inventory-artifact/mode-blob-delta.txt
+            ${{ runner.temp }}/cat-fee-inventory-artifact/replay.txt
+            ${{ runner.temp }}/cat-fee-inventory-artifact/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 1
