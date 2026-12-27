@@ -88,6 +88,35 @@ jobs:
               printf -- '--- last 200 lines of %s.log (diagnostic, not proof evidence) ---\n' "$stage" >&2
               tail -n 200 "$JOB_DIR/$stage.log" >&2 || true
               printf -- '--- end of %s.log ---\n' "$stage" >&2
+              printf -- '--- fixed-row bind detail (diagnostic, not proof evidence) ---\n' >&2
+              ( cd "$dir" && python - <<'DIAG'
+          import hashlib, pathlib, sys
+          sys.path.insert(0, 'tools')
+          import fixedcard_rows as F
+          root = pathlib.Path('.')
+          data, expected, compact, proofs = F.load(root / 'tools' / 'fixedcard_rows.json')
+          vis = F._visibility(root)
+          for k, (state, pinned) in sorted(proofs.items()):
+              cat, fid, label, path, n = k
+              page = root / path
+              if not page.is_file():
+                  print('MISSING PAGE', k)
+                  continue
+              text = page.read_text(encoding='utf-8')
+              cards = [m for m in F._CARD.finditer(text) if (F._FID.search(m[0]) or [None, ''])[1] == fid]
+              if not cards:
+                  print('MISSING CARD', k)
+                  continue
+              m = cards[min(n, len(cards)) - 1]
+              digest = hashlib.sha256(text[m.start():F._end(text, m)].encode()).hexdigest()
+              print(k, 'state', state, 'computed', digest, 'pinned', pinned,
+                    'digest_match', digest == pinned,
+                    'ranked', ' data-pc-unknown="1"' in m[0],
+                    'visible', (vis(m[0], fid) if vis else None),
+                    'in_expected', k in expected)
+          DIAG
+              ) >&2 || true
+              printf -- '--- end of fixed-row bind detail ---\n' >&2
               return 1
             fi
             printf '%s: generator completed\n' "$stage"
