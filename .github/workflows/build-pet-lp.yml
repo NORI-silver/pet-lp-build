@@ -85,6 +85,9 @@ jobs:
             local dir="$1" stage="$2"
             if ! (cd "$dir" && python tools/gen_areas.py .) >"$JOB_DIR/$stage.log" 2>&1; then
               printf 'Native generator failed in %s (no artifact published).\n' "$stage" >&2
+              printf -- '--- last 200 lines of %s.log (diagnostic, not proof evidence) ---\n' "$stage" >&2
+              tail -n 200 "$JOB_DIR/$stage.log" >&2 || true
+              printf -- '--- end of %s.log ---\n' "$stage" >&2
               return 1
             fi
             printf '%s: generator completed\n' "$stage"
